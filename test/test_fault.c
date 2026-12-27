@@ -76,7 +76,7 @@ static void test_spi_at_init(void)
     {
         chip->spi_good = count;
         chip->spi_bad  = 1U;
-        err    = lora_init(&air_nodes[0].spi, NODE(0U));
+        err    = lora_init(NODE(0U));
         failed = (chip->spi_bad == 0U);
         TEST_ASSERT_EQUAL(failed ? LORA_ERR_SPI : LORA_ERR_NONE, err);
         chip->spi_bad = 0U;
@@ -87,7 +87,7 @@ static void test_spi_at_init(void)
     TEST_ASSERT_GREATER_THAN_UINT32(15U, count);
     chip->spi_good = 5U;
     chip->spi_bad  = 1U;
-    TEST_ASSERT_EQUAL(LORA_ERR_SPI, lora_init(&air_nodes[0].spi, NODE(0U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_SPI, lora_init(NODE(0U)));
     chip->spi_bad = 0U;
     chip->spi_good = 0U;
     air_begin(2U);
@@ -345,7 +345,7 @@ static void test_mutex(void)
 
     air_on(0U);
     air_create_err = OSAL_ERR_MUTEX;
-    TEST_ASSERT_EQUAL(LORA_ERR_MUTEX, lora_init(&air_nodes[0].spi, NODE(0U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_MUTEX, lora_init(NODE(0U)));
     TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_process());
     air_create_err = OSAL_ERR_NONE;
 

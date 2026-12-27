@@ -53,6 +53,7 @@ function(lora_suite_with name chip pa tcxo frequency range network key hops data
     lora_suite(${name}
         LORA_CONFIG_H
         LORA_CHIP=LORA_CHIP_${chip}
+        LORA_SPI=hspi2
         LORA_CS_PORT=LORA_CS_GPIO_Port
         LORA_CS_PIN=LORA_CS_Pin
         LORA_BUSY_PORT=LORA_BUSY_GPIO_Port

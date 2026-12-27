@@ -33,6 +33,9 @@
  * ****************************************************************************************************
 */
 
+/* The SPI of whichever node runs now. */
+SPI_HandleTypeDef LORA_SPI;
+
 air_node_t   air_nodes[AIR_NODES];
 air_packet_t air_packets[AIR_PACKETS];
 uint32_t     air_count;
@@ -96,13 +99,14 @@ void air_start(void)
     air_first      = 0U;
     air_random     = 12345U;
 
+    LORA_SPI.Init.Mode        = SPI_MODE_MASTER;
+    LORA_SPI.Init.Direction   = SPI_DIRECTION_2LINES;
+    LORA_SPI.Init.DataSize    = SPI_DATASIZE_8BIT;
+    LORA_SPI.Init.CLKPolarity = SPI_POLARITY_LOW;
+    LORA_SPI.Init.CLKPhase    = SPI_PHASE_1EDGE;
+
     for (uint8_t i = 0U; i < AIR_NODES; i++)
     {
-        air_nodes[i].spi.Init.Mode        = SPI_MODE_MASTER;
-        air_nodes[i].spi.Init.Direction   = SPI_DIRECTION_2LINES;
-        air_nodes[i].spi.Init.DataSize    = SPI_DATASIZE_8BIT;
-        air_nodes[i].spi.Init.CLKPolarity = SPI_POLARITY_LOW;
-        air_nodes[i].spi.Init.CLKPhase    = SPI_PHASE_1EDGE;
         air_nodes[i].chip.node = i;
         air_nodes[i].chip.version = 0U;
 #if (LORA_TCXO_MV != 0)
@@ -161,7 +165,7 @@ void air_begin(uint8_t count)
     {
         /* Its number is not its place, so a mix up of the two shows. */
         air_on(i);
-        TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[i].spi, (uint8_t)(10U + i)));
+        TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init((uint8_t)(10U + i)));
 #if (LORA_USE_KEY != 0)
         TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_key(key));
 #endif
@@ -600,7 +604,7 @@ HAL_StatusTypeDef HAL_SPI_TransmitReceive(SPI_HandleTypeDef *hspi, uint8_t *pTxD
     chip_t *chip = air_chip();
     HAL_StatusTypeDef status = HAL_OK;
 
-    TEST_ASSERT_EQUAL_PTR(&air_nodes[air_node].spi, hspi);
+    TEST_ASSERT_EQUAL_PTR(&LORA_SPI, hspi);
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, Size, "The HAL refuses a transfer of 0 bytes");
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0U, Timeout, "no time for the transfer");
 

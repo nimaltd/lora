@@ -188,7 +188,7 @@ static void start_again(uint8_t place)
     memset(&lora.priv.mutex, 0, sizeof(lora.priv.mutex));
     memset(&lora.priv.sender, 0, sizeof(lora.priv.sender));
     chip_power_on(&air_nodes[place].chip);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[place].spi, NODE(place)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(place)));
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_key(key));
     air_on(before);
 }
@@ -303,7 +303,7 @@ static void test_no_key(void)
 
     air_begin(2U);
     air_on(2U);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[2].spi, NODE(2U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(2U)));
     TEST_ASSERT_EQUAL(LORA_ERR_KEY, lora_send(NODE(1U), "x", 1U));
     TEST_ASSERT_EQUAL(LORA_ERR_KEY, lora_send_nb(LORA_ALL, "x", 1U));
     TEST_ASSERT_EQUAL(LORA_ERR_KEY, lora_receive(&message, 0U));
@@ -761,7 +761,7 @@ static void test_relay_without_key(void)
     air_begin(3U);
     air_link(0U, 2U, 0);
     air_on(1U);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[1].spi, NODE(1U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(1U)));
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_relay(true));
     air_on(0U);
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(NODE(2U), "far", 3U));

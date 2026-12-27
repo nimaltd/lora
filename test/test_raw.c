@@ -63,7 +63,7 @@ static void test_as_it_is(void)
 
     /* The number of the node means nothing here. */
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(NODE(0U), data, sizeof(data)));
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, LORA_ALL));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(LORA_ALL));
 }
 
 /*****************************************************************************************************/

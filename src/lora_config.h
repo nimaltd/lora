@@ -41,6 +41,9 @@
        LORA_CHIP_LR11XX    LR1110, LR1120, LR1121: E80 */
 #define LORA_CHIP               LORA_CHIP_SX127X
 
+/* The SPI it is on, by the name of its handle in CubeMX: hspi1 is SPI1. */
+#define LORA_SPI                hspi1
+
 /* Its pins, by the User Label they have in CubeMX. SX127x: no BUSY, and RESET may be left out. */
 #define LORA_CS_PORT            LORA_CS_GPIO_Port
 #define LORA_CS_PIN             LORA_CS_Pin

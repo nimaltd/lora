@@ -291,9 +291,9 @@ static void test_send(void)
 static void test_number(void)
 {
     air_on(0U);
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, LORA_ALL));
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, 0U));
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, 254U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(LORA_ALL));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(0U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(254U));
 }
 
 /*****************************************************************************************************/

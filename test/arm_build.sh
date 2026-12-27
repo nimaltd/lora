@@ -27,6 +27,7 @@ arm-none-eabi-gcc -c "$root"/src/*.c \
     -I"$root/test/stub" -I"$osal/src" -I"$osal/test/stub" \
     -DOSAL_CONFIG_H -DOSAL_RTOS=OSAL_RTOS_"${RTOS:-NONE}" \
     -DLORA_CONFIG_H -DLORA_CHIP=LORA_CHIP_"${CHIP:-SX127X}" -DLORA_PA=LORA_PA_"${PA:-HIGH}" \
+    -DLORA_SPI=hspi1 \
     -DLORA_CS_PORT=LORA_CS_GPIO_Port -DLORA_CS_PIN=LORA_CS_Pin \
     -DLORA_RESET_PORT=LORA_RESET_GPIO_Port -DLORA_RESET_PIN=LORA_RESET_Pin \
     -DLORA_BUSY_PORT=LORA_BUSY_GPIO_Port -DLORA_BUSY_PIN=LORA_BUSY_Pin \

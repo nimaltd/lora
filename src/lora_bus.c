@@ -128,7 +128,7 @@ void lora_bus_send(const uint8_t *head, uint8_t head_len, const uint8_t *data, u
 
         if ((lora.priv.bus_err == LORA_ERR_NONE) && (len != 0U))
         {
-            status = HAL_SPI_Transmit(lora.priv.hspi, (uint8_t *)data, len, LORA_SPI_MS);
+            status = HAL_SPI_Transmit(&LORA_SPI, (uint8_t *)data, len, LORA_SPI_MS);
         }
 
         lora_bus_end(status);
@@ -158,7 +158,7 @@ void lora_bus_get(const uint8_t *head, uint8_t head_len, uint8_t *data, uint8_t 
 
         if ((lora.priv.bus_err == LORA_ERR_NONE) && (len != 0U))
         {
-            status = HAL_SPI_TransmitReceive(lora.priv.hspi, data, data, len, LORA_SPI_MS);
+            status = HAL_SPI_TransmitReceive(&LORA_SPI, data, data, len, LORA_SPI_MS);
         }
 
         lora_bus_end(status);
@@ -198,7 +198,7 @@ static void lora_bus_begin(const uint8_t *head, uint8_t head_len)
     HAL_GPIO_WritePin(LORA_CS_PORT, LORA_CS_PIN, GPIO_PIN_RESET);
 
     if ((head_len != 0U) &&
-        (HAL_SPI_Transmit(lora.priv.hspi, (uint8_t *)head, head_len, LORA_SPI_MS) != HAL_OK))
+        (HAL_SPI_Transmit(&LORA_SPI, (uint8_t *)head, head_len, LORA_SPI_MS) != HAL_OK))
     {
         lora.priv.bus_err = LORA_ERR_SPI;
     }

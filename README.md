@@ -143,6 +143,12 @@ In CubeMX:
 
 No interrupt, no DMA and no timer is needed. Other chips can share the SPI, each with a chip select pin of its own.
 
+`lora_config.h` has the SPI and the pins. As shipped that is SPI1. For another one, write the name of its handle:
+
+```c
+#define LORA_SPI                hspi2
+```
+
 ### Your module
 
 The first settings in `lora_config.h` say what is on the module. These are the values for some of them:
@@ -193,7 +199,7 @@ int main(void)
 
     /* ... HAL init, MX_GPIO_Init(), MX_SPI1_Init() ... */
 
-    lora_init(&hspi1, 1);
+    lora_init(1);
 
     while (1)
     {
@@ -211,7 +217,7 @@ int main(void)
 The second has the number 2, and listens:
 
 ```c
-lora_init(&hspi1, 2);
+lora_init(2);
 
 while (1)
 {
@@ -490,7 +496,7 @@ void radio_thread(void *argument)
 {
     lora_message_t message;
 
-    lora_init(&hspi1, 1);
+    lora_init(1);
 
     for (;;)
     {
@@ -512,7 +518,7 @@ Start the RTOS first. With one set, call every function from a thread, `lora_ini
 
 | Function | What it does |
 |---|---|
-| `lora_err_t lora_init(SPI_HandleTypeDef *hspi, uint8_t node)` | Set up the radio, and listen |
+| `lora_err_t lora_init(uint8_t node)` | Set up the radio, and listen |
 | `lora_err_t lora_send(uint8_t to, const void *data, uint8_t len)` | Send a message, and wait until the other node has it |
 | `lora_err_t lora_receive(lora_message_t *message, uint32_t timeout_ms)` | Take the next message, and wait for one that long. 0 only looks, `HAL_MAX_DELAY` waits for ever |
 | `lora_err_t lora_send_nb(uint8_t to, const void *data, uint8_t len)` | Begin to send, and return at once |

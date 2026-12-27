@@ -98,7 +98,7 @@ lora_err_t lora_set_key(const uint8_t key[LORA_KEY_SIZE])
 
     assert_param(key != NULL);
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }

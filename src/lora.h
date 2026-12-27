@@ -110,6 +110,10 @@
 #error "An LLCC68 cannot do LORA_RANGE_FAR"
 #endif
 
+#ifndef LORA_SPI
+#error "LORA_SPI is not defined. Add it to lora_config.h"
+#endif
+
 #if !defined(LORA_CS_PORT) || !defined(LORA_CS_PIN)
 #error "LORA_CS_PORT or LORA_CS_PIN is not defined. Add it to lora_config.h"
 #endif
@@ -386,7 +390,7 @@ typedef struct
 {
     osal_mutex_t      mutex;                   /**< Held for each step.                       */
     osal_mutex_t      sender;                  /**< Held until lora_send() has its result.    */
-    SPI_HandleTypeDef *hspi;                   /**< NULL until lora_init() works.             */
+    bool              ready;                   /**< false until lora_init() works.            */
     lora_settings_t   settings;                /**< How the chip is set.                      */
     lora_err_t        bus_err;                 /**< The first transfer that went wrong.       */
     lora_err_t        fault;                   /**< Why the chip was given up.                */
@@ -454,7 +458,7 @@ extern lora_t lora;
 /**
  * @brief Set up the radio as lora_config.h says, and listen. node: its number, 0 to 254.
  */
-lora_err_t lora_init(SPI_HandleTypeDef *hspi, uint8_t node);
+lora_err_t lora_init(uint8_t node);
 
 /*****************************************************************************************************/
 /**

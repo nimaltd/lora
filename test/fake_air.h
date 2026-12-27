@@ -84,7 +84,6 @@ typedef struct
  */
 typedef struct
 {
-    SPI_HandleTypeDef spi;          /**< The SPI of its STM32.                          */
     chip_t            chip;         /**< The chip on it.                                */
     lora_t            lora;         /**< What the library keeps, while another runs.    */
     void              (*app)(void); /**< What it does, or NULL if the test does it.     */

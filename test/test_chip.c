@@ -167,7 +167,7 @@ static void test_left_over(void)
         chip->reg[registers[i]] ^= 0xFFU;
     }
 
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, NODE(0U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(0U)));
 
     for (uint32_t i = 0U; registers[i] != 0U; i++)
     {
@@ -384,28 +384,28 @@ static void test_sync_word(void)
  */
 static void test_spi_settings(void)
 {
-    const SPI_InitTypeDef good = air_nodes[0].spi.Init;
-    SPI_InitTypeDef *init = &air_nodes[0].spi.Init;
+    const SPI_InitTypeDef good = LORA_SPI.Init;
+    SPI_InitTypeDef *init = &LORA_SPI.Init;
 
     air_on(0U);
 
     init->Mode = SPI_MODE_SLAVE;
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(1U));
     *init = good;
     init->Direction = SPI_DIRECTION_1LINE;
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(1U));
     *init = good;
     init->DataSize = SPI_DATASIZE_4BIT;
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(1U));
     *init = good;
     init->CLKPolarity = SPI_POLARITY_HIGH;
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(1U));
     *init = good;
     init->CLKPhase = SPI_PHASE_2EDGE;
-    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_init(1U));
     TEST_ASSERT_EQUAL_UINT32(0U, air_nodes[0].chip.commands);
     *init = good;
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(1U));
 }
 
 /*****************************************************************************************************/
@@ -439,7 +439,7 @@ static void test_not_ready(void)
         TEST_ASSERT_EQUAL_UINT32(0U, air_nodes[0].chip.commands);
 
         air_nodes[0].chip.dead = (i != 0U) ? CHIP_DEAD_LOW : CHIP_DEAD;
-        TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(&air_nodes[0].spi, 1U));
+        TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(1U));
     }
 
     /* And all is well once the chip is there. */
@@ -459,7 +459,7 @@ static void test_other_chip(void)
     air_nodes[0].chip.version = 0x24U;
     chip_power_on(&air_nodes[0].chip);
     air_on(0U);
-    TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(1U));
 
     /* An SX1272 has other registers, and none for 62.5 kHz. */
     air_nodes[0].chip.version = 0x22U;
@@ -481,7 +481,7 @@ static void test_other_chip(void)
     air_nodes[0].chip.version = 4U;
     chip_power_on(&air_nodes[0].chip);
     air_on(0U);
-    TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_init(1U));
 
     /* An LR1110 has no 2.4 GHz. The others do. */
     air_nodes[0].chip.version = 1U;
@@ -489,11 +489,11 @@ static void test_other_chip(void)
 
     if (HIGH_BAND)
     {
-        TEST_ASSERT_EQUAL(LORA_ERR_UNSUPPORTED, lora_init(&air_nodes[0].spi, 1U));
+        TEST_ASSERT_EQUAL(LORA_ERR_UNSUPPORTED, lora_init(1U));
     }
     else
     {
-        TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, 1U));
+        TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(1U));
         TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_power(10));
         TEST_ASSERT_EQUAL(LORA_ERR_UNSUPPORTED, lora_set_frequency(2450000000U));
         TEST_ASSERT_LESS_THAN_UINT32(200U, distance(LORA_FREQUENCY, air_nodes[0].chip.radio.hz));
@@ -502,7 +502,7 @@ static void test_other_chip(void)
 
     air_nodes[0].chip.version = 2U;
     chip_power_on(&air_nodes[0].chip);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(1U));
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_power(10));
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_set_frequency(2450000000U));
     TEST_ASSERT_EQUAL(LORA_ERR_INVALID, lora_set_power(14));
@@ -518,7 +518,7 @@ static void test_other_chip(void)
     air_nodes[0].chip.needs_mv = (LORA_TCXO_MV == 1800) ? 3300U : 1800U;
     chip_power_on(&air_nodes[0].chip);
     air_on(0U);
-    TEST_ASSERT_EQUAL(LORA_ERR_CRYSTAL, lora_init(&air_nodes[0].spi, 1U));
+    TEST_ASSERT_EQUAL(LORA_ERR_CRYSTAL, lora_init(1U));
 #endif
 }
 
@@ -716,11 +716,11 @@ static void test_random(void)
     air_on(0U);
     air_now = 9000000U;
     chip_power_on(&air_nodes[0].chip);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, NODE(0U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(0U)));
     noise = lora.priv.noise;
     air_now = 9000000U;
     chip_power_on(&air_nodes[0].chip);
-    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(&air_nodes[0].spi, NODE(0U)));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_init(NODE(0U)));
     TEST_ASSERT_NOT_EQUAL(noise, lora.priv.noise);
 }
 

@@ -105,26 +105,24 @@ static uint32_t   lora_symbol_us(void);
 /**
  * @brief Set up the radio with the settings of lora_config.h, and listen.
  *
- * @param[in] hspi  An SPI set up by CubeMX: Full-Duplex Master, 8 bits, CPOL Low, CPHA 1 Edge, 10 MHz
- *                  at most.
  * @param[in] node  The number of this node, 0 to 254. No other node of the network may have it.
  * @return LORA_ERR_NONE, LORA_ERR_INVALID for an SPI set up wrong, LORA_ERR_NO_DEVICE,
  *         LORA_ERR_CRYSTAL, LORA_ERR_UNSUPPORTED, LORA_ERR_SPI or LORA_ERR_MUTEX.
  */
-lora_err_t lora_init(SPI_HandleTypeDef *hspi, uint8_t node)
+lora_err_t lora_init(uint8_t node)
 {
     lora_settings_t settings = { LORA_FREQUENCY, 0U, LORA_POWER, 0U, LORA_CODING, LORA_SYNC_WORD };
     uint32_t noise = 0U;
     lora_err_t err = LORA_ERR_INVALID;
 
-    assert_param(hspi != NULL);
-
     /* Runs once. A check that fails breaks out to the one return at the end. */
     do
     {
-        if ((hspi->Init.Mode != SPI_MODE_MASTER) || (hspi->Init.Direction != SPI_DIRECTION_2LINES) ||
-            (hspi->Init.DataSize != SPI_DATASIZE_8BIT) ||
-            (hspi->Init.CLKPolarity != SPI_POLARITY_LOW) || (hspi->Init.CLKPhase != SPI_PHASE_1EDGE))
+        if ((LORA_SPI.Init.Mode != SPI_MODE_MASTER) ||
+            (LORA_SPI.Init.Direction != SPI_DIRECTION_2LINES) ||
+            (LORA_SPI.Init.DataSize != SPI_DATASIZE_8BIT) ||
+            (LORA_SPI.Init.CLKPolarity != SPI_POLARITY_LOW) ||
+            (LORA_SPI.Init.CLKPhase != SPI_PHASE_1EDGE))
         {
             break;
         }
@@ -136,13 +134,12 @@ lora_err_t lora_init(SPI_HandleTypeDef *hspi, uint8_t node)
         }
 #endif
 
-        /* Not the two in front of hspi: they are mutexes, which may be real ones by now. */
+        /* Not the two in front of ready: they are mutexes, which may be real ones by now. */
         memset(&lora.data, 0, sizeof(lora.data));
-        memset(&lora.priv.hspi, 0, sizeof(lora.priv) - offsetof(lora_priv_t, hspi));
+        memset(&lora.priv.ready, 0, sizeof(lora.priv) - offsetof(lora_priv_t, ready));
         (void)lora_range_settings(LORA_RANGE, &settings);
         lora.priv.settings = settings;
         lora.priv.node     = node;
-        lora.priv.hspi     = hspi;
 
         if ((osal_mutex_create(&lora.priv.mutex) != OSAL_ERR_NONE) ||
             (osal_mutex_create(&lora.priv.sender) != OSAL_ERR_NONE))
@@ -164,8 +161,8 @@ lora_err_t lora_init(SPI_HandleTypeDef *hspi, uint8_t node)
         lora.priv.noise |= 1U;
         lora.priv.job.id = (uint16_t)lora_random(65536U);
 
-        /* Every call refuses a radio without an SPI. */
-        lora.priv.hspi = (err == LORA_ERR_NONE) ? hspi : NULL;
+        /* Every other call asks for this first. */
+        lora.priv.ready = (err == LORA_ERR_NONE);
     }
     while (false);
 
@@ -185,7 +182,7 @@ lora_err_t lora_set_frequency(uint32_t hz)
     lora_settings_t settings;
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -217,7 +214,7 @@ lora_err_t lora_set_power(int8_t dbm)
     lora_settings_t settings;
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -249,7 +246,7 @@ lora_err_t lora_set_range(uint8_t range)
     lora_settings_t settings;
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -289,7 +286,7 @@ lora_err_t lora_set_modem(uint8_t spreading, uint32_t bandwidth, uint8_t coding)
     lora_settings_t settings;
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -323,7 +320,7 @@ lora_err_t lora_set_sync_word(uint8_t sync_word)
     lora_settings_t settings;
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -417,7 +414,7 @@ lora_err_t lora_receive(lora_message_t *message, uint32_t timeout_ms)
 
     assert_param(message != NULL);
 
-    if (lora.priv.hspi != NULL)
+    if (lora.priv.ready)
     {
         err = lora_take(message);
         while ((err == LORA_ERR_TIMEOUT) &&
@@ -491,7 +488,7 @@ lora_err_t lora_process(void)
 {
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -533,7 +530,7 @@ lora_err_t lora_sleep(void)
 {
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
@@ -576,7 +573,7 @@ uint32_t lora_air_time_ms(uint8_t len)
 {
     uint32_t bytes = LORA_HEADER_SIZE + (uint32_t)len + LORA_TAG_SIZE;
 
-    return (lora.priv.hspi != NULL) ? lora_packet_ms((bytes < 255U) ? (uint8_t)bytes : 255U) : 0U;
+    return (lora.priv.ready) ? lora_packet_ms((bytes < 255U) ? (uint8_t)bytes : 255U) : 0U;
 }
 
 /*****************************************************************************************************/
@@ -854,7 +851,7 @@ static lora_err_t lora_can_send(uint8_t to, uint32_t len)
 {
     lora_err_t err = LORA_ERR_NONE;
 
-    if ((lora.priv.hspi == NULL) || (len > LORA_DATA_MAX))
+    if ((!lora.priv.ready) || (len > LORA_DATA_MAX))
     {
         err = LORA_ERR_INVALID;
     }

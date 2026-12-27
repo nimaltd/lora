@@ -95,7 +95,7 @@ lora_err_t lora_set_relay(bool on)
 {
     lora_err_t err = LORA_ERR_MUTEX;
 
-    if (lora.priv.hspi == NULL)
+    if (!lora.priv.ready)
     {
         err = LORA_ERR_INVALID;
     }
