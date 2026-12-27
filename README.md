@@ -94,7 +94,7 @@ Run the same command again. Every file is replaced, and your settings in `lora_c
 By default you get the newest code on `main`. To hold a project on one version, add `--ref` with a commit:
 
 ```bash
-libnima nimaltd/lora --ref 0000000
+libnima nimaltd/lora --ref 4059508
 ```
 
 ### Or copy the files in by hand
