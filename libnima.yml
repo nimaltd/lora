@@ -1,0 +1,70 @@
+# Read by libNIMA. See https://github.com/nimaltd/libNIMA
+#
+# The version is written here only. libNIMA makes src/lora_version.h from it
+# on every install. The copy in the repository is for those who use the code
+# without libNIMA, and --lint says when the two differ.
+
+name: lora
+version: 2.0.0
+version_header: src/lora_version.h
+description: LoRa radio for SX127x, SX126x, LLCC68, SX128x and LR11xx with a small network of its own, on the STM32 HAL
+repository: https://github.com/nimaltd/lora
+license: Apache-2.0
+
+# The projects it is installed into: STM32, made by CubeMX.
+platform: stm32
+
+# What this library is.
+# kind:     driver, middleware, rtos, protocol, filesystem, utility, bsp
+# category: sensor, storage, display, communication, wireless, rtos, timing,
+#           power, input, math, system
+kind: driver
+category: wireless
+
+# Capabilities this library gives other libraries. An RTOS would say [rtos].
+provides: []
+
+# What the project has to offer before this library works.
+requires:
+  libnima: 1.5.0       # the oldest libNIMA that reads this file
+  libraries:
+    - nimaltd/osal >= 1.1.0   # the waits and the mutexes, bare metal or RTOS
+  peripherals:
+    - type: spi
+      count: 1
+      note: Full-Duplex Master, 8 bits, MSB first, CPOL Low, CPHA 1 Edge, 10 MHz at most
+    - type: gpio
+      count: 3
+      note: outputs LORA_CS and LORA_RESET with output level High, and input LORA_BUSY, which an SX127x does not have
+
+stm32:
+  requires:
+    hal: true                 # HAL SPI and GPIO, and the tick
+    cmsis: false
+    rtos: optional            # none, or FreeRTOS or ThreadX, set in osal_config.h
+    hal_modules: [spi, gpio]  # must be enabled in stm32xxxx_hal_conf.h
+    c_standard: c11
+
+# Every file keeps the path it has here, so src/ lands in the user's project
+# just as it sits.
+
+headers:
+  - src/lora.h
+  - src/lora_config.h         # replaced on install, its USER CODE section kept
+  - src/lora_priv.h
+sources:
+  - src/lora.c
+  - src/lora_net.c
+  - src/lora_key.c
+  - src/lora_bus.c
+  - src/lora_sx127x.c
+  - src/lora_sx126x.c
+  - src/lora_sx128x.c
+  - src/lora_lr11xx.c
+
+# Copied as they are, alongside the code.
+extras:
+  - LICENSE.md
+  - NOTICE
+  - README.md
+  - CHANGELOG.md
