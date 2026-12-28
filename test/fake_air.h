@@ -118,6 +118,7 @@ extern osal_err_t air_lock_err;
 extern uint32_t   air_lock_after;  /**< Locks that work before air_lock_err.                  */
 extern uint32_t   air_pause_us;
 extern uint32_t   air_pauses;      /**< How often it was called.                              */
+extern void       (*air_thread)(void); /**< Another thread, which runs while a call waits.     */
 
 /*
  * ****************************************************************************************************

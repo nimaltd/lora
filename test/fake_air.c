@@ -48,9 +48,13 @@ osal_err_t   air_lock_err;
 uint32_t     air_lock_after;
 uint32_t     air_pause_us;
 uint32_t     air_pauses;
+void         (*air_thread)(void);
 
 /* How many apps run inside each other, and the noise. */
 static uint32_t air_depth;
+
+/* air_thread runs. */
+static bool air_inside;
 
 /* All packets before this one are over. */
 static uint32_t air_first;
@@ -95,6 +99,8 @@ void air_start(void)
     air_lock_after = 0U;
     air_pause_us   = AIR_PAUSE_US;
     air_pauses     = 0U;
+    air_thread     = NULL;
+    air_inside     = false;
     air_depth      = 0U;
     air_first      = 0U;
     air_random     = 12345U;
@@ -654,6 +660,15 @@ void osal_pause(void)
 {
     air_pauses++;
     air_move(air_pause_us);
+
+    /* A real one waits for the mutex. It has none of its own that pauses in turn, and does not
+       run while another node has the library. */
+    if ((air_thread != NULL) && !air_inside && (air_depth == 0U) && (lora.priv.mutex.unused == 0U))
+    {
+        air_inside = true;
+        air_thread();
+        air_inside = false;
+    }
 }
 
 /*****************************************************************************************************/

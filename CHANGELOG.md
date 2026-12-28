@@ -28,3 +28,9 @@ only. It is kept as the release `v1.0.0`.
 ### Removed
 
 - FSK. This library is for LoRa only.
+
+### Fixed
+
+- `lora_process()` tells how the last message of `lora_send_nb()` ended. A `lora_send()`
+  in another thread could put its own result there, so a message nobody had answered was
+  told as delivered.

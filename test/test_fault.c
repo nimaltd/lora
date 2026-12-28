@@ -264,7 +264,7 @@ static void test_never_done(void)
     air_begin(2U);
     air_nodes[0].chip.deaf = true;
     TEST_ASSERT_EQUAL(LORA_ERR_DEVICE, lora_send(LORA_ALL, "x", 1U));
-    TEST_ASSERT_EQUAL(LORA_ERR_DEVICE, lora_process());
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_process());
     TEST_ASSERT_EQUAL_UINT32(0U, air_count);
     air_nodes[0].chip.deaf = false;
     works();

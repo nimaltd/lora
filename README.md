@@ -288,7 +288,7 @@ while (1)
 }
 ```
 
-`lora_process()` returns `LORA_ERR_BUSY` while a message is on its way. After that it returns how the last one ended, until the next one begins. The data is copied, so it need not stay.
+`lora_process()` returns `LORA_ERR_BUSY` while a message of `lora_send_nb()` is on its way. After that it returns how that one ended, until you begin the next one. A `lora_send()` in between changes nothing of that: it returns its own result. The data is copied, so it need not stay.
 
 ---
 
@@ -508,7 +508,7 @@ void radio_thread(void *argument)
 }
 ```
 
-All calls may come from several threads at once, after `lora_init()` has returned. `lora_send()` from two threads: the second one waits for its turn. The calls that wait sleep a tick at a time, and your other threads run.
+All calls may come from several threads at once, after `lora_init()` has returned. `lora_send()` from two threads: the second one waits for its turn. Keep `lora_send_nb()` to one thread, as `lora_process()` tells how its last message went, and there is only one last message. The calls that wait sleep a tick at a time, and your other threads run.
 
 Start the RTOS first. With one set, call every function from a thread, `lora_init()` included, and never from `main()` before the kernel starts. Other chips on the same SPI need a mutex of yours around them and around the library's calls, or an SPI of their own, which is simpler.
 
@@ -522,7 +522,7 @@ Start the RTOS first. With one set, call every function from a thread, `lora_ini
 | `lora_err_t lora_send(uint8_t to, const void *data, uint8_t len)` | Send a message, and wait until the other node has it |
 | `lora_err_t lora_receive(lora_message_t *message, uint32_t timeout_ms)` | Take the next message, and wait for one that long. 0 only looks, `HAL_MAX_DELAY` waits for ever |
 | `lora_err_t lora_send_nb(uint8_t to, const void *data, uint8_t len)` | Begin to send, and return at once |
-| `lora_err_t lora_process(void)` | Let the radio work, and say how the message goes |
+| `lora_err_t lora_process(void)` | Let the radio work, and say how the message of `lora_send_nb()` goes |
 | `lora_err_t lora_sleep(void)` | Turn the radio off until the next call |
 | `lora_err_t lora_set_frequency(uint32_t hz)` | Another frequency |
 | `lora_err_t lora_set_power(int8_t dbm)` | Another power |

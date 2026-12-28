@@ -26,12 +26,25 @@
 
 /*
  * ****************************************************************************************************
+ * Global variables
+ * ****************************************************************************************************
+*/
+
+/* What ask() is to hear, and how often it heard that its message is on its way, and its end. */
+static lora_err_t expected;
+static uint32_t   busy;
+static uint32_t   told;
+
+/*
+ * ****************************************************************************************************
  * Private function prototypes
  * ****************************************************************************************************
 */
 
 static void send_foreign(uint8_t place, uint8_t len);
 static void talk(void);
+static void ask(void);
+static void lose_chip(void);
 
 /*
  * ****************************************************************************************************
@@ -247,7 +260,6 @@ static void test_never_free(void)
     /* Where a look at the air takes less than 1 ms, it may just fit between two packets. */
     TEST_ASSERT_TRUE((err == LORA_ERR_TIMEOUT) || (lora_window_ms() < 60U));
     TEST_ASSERT_LESS_THAN_UINT32(22U * lora_packet_ms(255U), HAL_GetTick() - start);
-    TEST_ASSERT_EQUAL(err, lora_process());
     air_nodes[2].app = NULL;
     TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(LORA_ALL, "me", 2U));
     air_run(100U);
@@ -313,6 +325,152 @@ static void test_spread(void)
     TEST_ASSERT_LESS_THAN_UINT32(12U, together);
 }
 
+/*****************************************************************************************************/
+/**
+ * @brief Another thread, which sent with lora_send_nb() and asks how that goes. It hears of its own
+ *        message only, whatever the call that waits does meanwhile.
+ */
+static void ask(void)
+{
+    lora_err_t err = lora_process();
+
+    if (err == LORA_ERR_BUSY)
+    {
+        busy++;
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(0U, told, "it had ended already");
+    }
+    else
+    {
+        told++;
+        TEST_ASSERT_EQUAL(expected, err);
+        TEST_ASSERT_EQUAL(expected, lora_process());
+    }
+}
+
+/*****************************************************************************************************/
+/**
+ * @brief Another thread that finds the message of lora_send() sent, and then the chip gone.
+ */
+static void lose_chip(void)
+{
+    (void)lora_process();
+
+    if (lora.priv.job.state == LORA_JOB_NONE)
+    {
+        air_nodes[0].chip.dead = CHIP_DEAD;
+
+        while (lora_process() == LORA_ERR_NONE)
+        {
+            osal_pause();
+        }
+
+        TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_process());
+        told++;
+    }
+}
+
+/*****************************************************************************************************/
+/**
+ * @brief Two threads send, one with lora_send_nb() and one with lora_send(). Each hears of its own.
+ */
+static void test_two_threads(void)
+{
+    chip_t *chip = &air_nodes[0].chip;
+
+    /* One after the other: the chip does not get the second message out. */
+    air_begin(2U);
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send_nb(LORA_ALL, "mine", 4U));
+    while (lora_process() == LORA_ERR_BUSY)
+    {
+        osal_pause();
+    }
+
+    chip->deaf = true;
+    TEST_ASSERT_EQUAL(LORA_ERR_DEVICE, lora_send(LORA_ALL, "other", 5U));
+    chip->deaf = false;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_process());
+
+    /* The other way round, and now the call that waits finds the first one on its way. */
+    chip->deaf = true;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send_nb(LORA_ALL, "mine", 4U));
+    while (lora.priv.job.state != LORA_JOB_NONE)
+    {
+        (void)lora_process();
+        osal_pause();
+    }
+
+    chip->deaf = false;
+    busy       = 0U;
+    told       = 0U;
+    expected   = LORA_ERR_DEVICE;
+    air_thread = ask;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(LORA_ALL, "other", 5U));
+    TEST_ASSERT_EQUAL_UINT32(0U, busy);
+    TEST_ASSERT_GREATER_THAN_UINT32(0U, told);
+
+    /* The new one has an end of its own. */
+    expected   = LORA_ERR_NONE;
+    told       = 0U;
+    air_thread = NULL;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send_nb(LORA_ALL, "mine", 4U));
+    air_thread = ask;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(LORA_ALL, "other", 5U));
+    TEST_ASSERT_GREATER_THAN_UINT32(0U, busy);
+    TEST_ASSERT_GREATER_THAN_UINT32(0U, told);
+    air_thread = NULL;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_process());
+}
+
+#if (LORA_USE_NETWORK != 0)
+/*****************************************************************************************************/
+/**
+ * @brief Nobody answers one thread, while the other one reaches everybody.
+ */
+static void test_two_threads_no_answer(void)
+{
+    air_begin(2U);
+    busy     = 0U;
+    told     = 0U;
+    expected = LORA_ERR_NO_ANSWER;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send_nb(NODE(9U), "mine", 4U));
+    air_thread = ask;
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(LORA_ALL, "other", 5U));
+    TEST_ASSERT_GREATER_THAN_UINT32(0U, busy);
+    TEST_ASSERT_GREATER_THAN_UINT32(0U, told);
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(NODE(1U), "other", 5U));
+    air_thread = NULL;
+    TEST_ASSERT_EQUAL(LORA_ERR_NO_ANSWER, lora_process());
+
+    /* The other way round. */
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send_nb(NODE(1U), "mine", 4U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NO_ANSWER, lora_send(NODE(9U), "other", 5U));
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_process());
+}
+#endif
+
+/*****************************************************************************************************/
+/**
+ * @brief The message is out, and another thread finds the chip gone before lora_send() looks.
+ */
+static void test_sent_and_then_lost(void)
+{
+    air_begin(2U);
+    told       = 0U;
+    air_thread = lose_chip;
+
+    /* Now and then lora_send() finds out first, and then there is nothing to see. */
+    for (uint32_t i = 0U; (i < 50U) && (told == 0U); i++)
+    {
+        TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_send(LORA_ALL, "out", 3U));
+    }
+
+    air_thread = NULL;
+    TEST_ASSERT_EQUAL_UINT32(1U, told);
+    TEST_ASSERT_EQUAL(LORA_ERR_NO_DEVICE, lora_process());
+    air_nodes[0].chip.dead = CHIP_ALIVE;
+    chip_power_on(&air_nodes[0].chip);
+}
+
 /*
  * ****************************************************************************************************
  * Public function implementations
@@ -334,4 +492,9 @@ void test_air(void)
     RUN_TEST(test_never_free);
     RUN_TEST(test_broken);
     RUN_TEST(test_spread);
+    RUN_TEST(test_two_threads);
+#if (LORA_USE_NETWORK != 0)
+    RUN_TEST(test_two_threads_no_answer);
+#endif
+    RUN_TEST(test_sent_and_then_lost);
 }

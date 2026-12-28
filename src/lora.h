@@ -340,6 +340,7 @@ typedef struct
 #endif
     uint16_t   id;                  /**< Its number.                                        */
     uint8_t    state;               /**< None, ready, or waiting for the answer.            */
+    bool       waited;              /**< lora_send() waits for it.                          */
     uint8_t    to;                  /**< The node it is for.                                */
     uint8_t    len;                 /**< The bytes in data.                                 */
     uint8_t    tries;               /**< How often no answer came.                          */
@@ -394,6 +395,7 @@ typedef struct
     lora_settings_t   settings;                /**< How the chip is set.                      */
     lora_err_t        bus_err;                 /**< The first transfer that went wrong.       */
     lora_err_t        fault;                   /**< Why the chip was given up.                */
+    lora_err_t        result;                  /**< How the last lora_send_nb() ended.        */
     uint32_t          noise;                   /**< The state of the random numbers.          */
     uint32_t          start;                   /**< When the radio began what it does.        */
     uint32_t          limit;                   /**< The longest that can take.                */
@@ -526,7 +528,7 @@ lora_err_t lora_send_nb(uint8_t to, const void *data, uint8_t len);
 
 /*****************************************************************************************************/
 /**
- * @brief Move the radio one step. LORA_ERR_BUSY while a message is on its way, then how it ended.
+ * @brief Move the radio one step, and say how the message of lora_send_nb() goes.
  */
 lora_err_t lora_process(void);
 

@@ -81,7 +81,8 @@ static lora_err_t lora_change_settings(const lora_settings_t *settings);
 static lora_err_t lora_range_settings(uint8_t range, lora_settings_t *settings);
 static bool       lora_is_sending(void);
 static lora_err_t lora_can_send(uint8_t to, uint32_t len);
-static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len);
+static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len, bool waited);
+static lora_err_t lora_advance(bool waited);
 static lora_err_t lora_take(lora_message_t *message);
 static void       lora_step(void);
 static void       lora_listening(uint8_t events);
@@ -372,22 +373,22 @@ lora_err_t lora_send(uint8_t to, const void *data, uint8_t len)
         }
 
         /* No break from here on: the mutex is held, and is given back below. */
-        err = lora_begin(to, data, len);
+        err = lora_begin(to, data, len, true);
         while (err == LORA_ERR_BUSY)
         {
-            /* One of lora_send_nb() is still on its way. */
+            /* One of lora_send_nb() is still on its way. How it ends is for lora_process(). */
             osal_pause();
-            (void)lora_process();
-            err = lora_begin(to, data, len);
+            (void)lora_advance(true);
+            err = lora_begin(to, data, len, true);
         }
 
         if (err == LORA_ERR_NONE)
         {
-            err = lora_process();
+            err = lora_advance(true);
             while (err == LORA_ERR_BUSY)
             {
                 osal_pause();
-                err = lora_process();
+                err = lora_advance(true);
             }
         }
 
@@ -468,7 +469,7 @@ lora_err_t lora_send_nb(uint8_t to, const void *data, uint8_t len)
         }
 
         /* No break from here on: the mutex is held, and is given back below. */
-        err = lora_begin(to, data, len);
+        err = lora_begin(to, data, len, false);
         osal_mutex_unlock(&lora.priv.sender);
     }
     while (false);
@@ -480,43 +481,13 @@ lora_err_t lora_send_nb(uint8_t to, const void *data, uint8_t len)
 /**
  * @brief Move the radio one step: receive, answer, relay and send. Call it, or lora_receive(), often.
  *
- * @return LORA_ERR_BUSY while a message is on its way, then how the last one ended: LORA_ERR_NONE,
- *         LORA_ERR_NO_ANSWER, LORA_ERR_TIMEOUT if the air never got free, or what the chip says.
- *         LORA_ERR_INVALID before lora_init().
+ * @return LORA_ERR_BUSY while a message of lora_send_nb() is on its way, then how the last one of
+ *         them ended: LORA_ERR_NONE, LORA_ERR_NO_ANSWER, LORA_ERR_TIMEOUT if the air never got free,
+ *         or what the chip says. LORA_ERR_INVALID before lora_init().
  */
 lora_err_t lora_process(void)
 {
-    lora_err_t err = LORA_ERR_MUTEX;
-
-    if (!lora.priv.ready)
-    {
-        err = LORA_ERR_INVALID;
-    }
-    else if (osal_mutex_lock(&lora.priv.mutex, HAL_MAX_DELAY) == OSAL_ERR_NONE)
-    {
-        lora_step();
-
-        if (lora.priv.job.state != LORA_JOB_NONE)
-        {
-            err = LORA_ERR_BUSY;
-        }
-        else if (lora.priv.radio == LORA_RADIO_LOST)
-        {
-            err = lora.priv.fault;
-        }
-        else
-        {
-            err = lora.priv.job.result;
-        }
-
-        osal_mutex_unlock(&lora.priv.mutex);
-    }
-    else
-    {
-        /* It stays at LORA_ERR_MUTEX. */
-    }
-
-    return err;
+    return lora_advance(false);
 }
 
 /*****************************************************************************************************/
@@ -700,6 +671,12 @@ void lora_job_end(lora_err_t result)
 {
     lora.priv.job.state  = LORA_JOB_NONE;
     lora.priv.job.result = result;
+
+    /* Kept apart, so a lora_send() in another thread cannot write over it. */
+    if (!lora.priv.job.waited)
+    {
+        lora.priv.result = result;
+    }
 }
 
 /*
@@ -883,12 +860,13 @@ static lora_err_t lora_can_send(uint8_t to, uint32_t len)
 /**
  * @brief Take over a message to send.
  *
- * @param[in] to    The node.
- * @param[in] data  The bytes.
- * @param[in] len   How many.
+ * @param[in] to      The node.
+ * @param[in] data    The bytes.
+ * @param[in] len     How many.
+ * @param[in] waited  true from lora_send(), which waits for it.
  * @return LORA_ERR_NONE, LORA_ERR_BUSY, LORA_ERR_MUTEX, or what the chip says.
  */
-static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len)
+static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len, bool waited)
 {
     lora_job_t *job = &lora.priv.job;
     lora_err_t err = LORA_ERR_MUTEX;
@@ -913,6 +891,7 @@ static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len)
             job->id++;
             job->to       = to;
             job->len      = len;
+            job->waited   = waited;
             job->tries    = 0U;
             job->attempt  = 0U;
             job->renewals = 0U;
@@ -922,6 +901,49 @@ static lora_err_t lora_begin(uint8_t to, const void *data, uint8_t len)
         }
 
         osal_mutex_unlock(&lora.priv.mutex);
+    }
+
+    return err;
+}
+
+/*****************************************************************************************************/
+/**
+ * @brief Move the radio one step, and say how the message of the caller's kind goes.
+ *
+ * @param[in] waited  true from lora_send(), for its own message.
+ * @return LORA_ERR_BUSY while it is on its way, then how it ended.
+ */
+static lora_err_t lora_advance(bool waited)
+{
+    lora_err_t err = LORA_ERR_MUTEX;
+
+    if (!lora.priv.ready)
+    {
+        err = LORA_ERR_INVALID;
+    }
+    else if (osal_mutex_lock(&lora.priv.mutex, HAL_MAX_DELAY) == OSAL_ERR_NONE)
+    {
+        lora_step();
+
+        /* A message of the other kind is no news to this caller. */
+        if ((lora.priv.job.state != LORA_JOB_NONE) && (lora.priv.job.waited == waited))
+        {
+            err = LORA_ERR_BUSY;
+        }
+        else if (waited)
+        {
+            err = lora.priv.job.result;
+        }
+        else
+        {
+            err = (lora.priv.radio == LORA_RADIO_LOST) ? lora.priv.fault : lora.priv.result;
+        }
+
+        osal_mutex_unlock(&lora.priv.mutex);
+    }
+    else
+    {
+        /* It stays at LORA_ERR_MUTEX. */
     }
 
     return err;

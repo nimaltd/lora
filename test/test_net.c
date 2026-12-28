@@ -308,7 +308,7 @@ static void test_missing(void)
     air_begin(1U);
     start = HAL_GetTick();
     TEST_ASSERT_EQUAL(LORA_ERR_NO_ANSWER, lora_send(NODE(3U), "x", 1U));
-    TEST_ASSERT_EQUAL(LORA_ERR_NO_ANSWER, lora_process());
+    TEST_ASSERT_EQUAL(LORA_ERR_NONE, lora_process());
     TEST_ASSERT_EQUAL_UINT32(LORA_TRIES, air_count);
 
     for (uint8_t i = 0U; i < LORA_TRIES; i++)
